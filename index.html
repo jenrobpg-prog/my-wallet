@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>PinkGray Wallet - บันทึกรายรับรายจ่าย</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Kanit', 'sans-serif'] },
+          colors: {
+            brand: { 50: '#fdf2f8', 100: '#fce7f3', 400: '#f472b6', 500: '#ec4899', 600: '#db2777' },
+            slatebg: { 50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0', 600: '#475569', 800: '#1e293b' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Kanit', sans-serif; background-color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
+    .hide-scroll::-webkit-scrollbar { display: none; }
+    .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+    .pin-dot { transition: all 0.15s ease; }
+    .pin-dot.filled { background-color: #ec4899; transform: scale(1.15); border-color: #ec4899; }
+    .nav-fab { box-shadow: 0 8px 20px rgba(236, 72, 153, 0.45); }
+    .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 5.5rem); }
+  </style>
+</head>
+<body class="text-slate-700 antialiased">
+
+  <!-- ==================== หน้าจอ LOCK PIN ==================== -->
+  <div id="pinScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-slate-800 via-slate-700 to-pink-900 flex flex-col items-center justify-center p-6 text-white">
+    <div class="w-16 h-16 rounded-2xl bg-brand-500/20 border border-brand-400/40 flex items-center justify-center mb-4">
+      <i class="fa-solid fa-wallet text-3xl text-brand-400"></i>
+    </div>
+    <h1 class="text-2xl font-semibold tracking-wide">PinkGray Wallet</h1>
+    <p class="text-sm text-slate-300 mt-1 mb-6">กรุณากรอกรหัส PIN 4 หลัก เพื่อเข้าใช้งาน</p>
+
+    <div class="flex gap-4 mb-8">
+      <div id="dot-0" class="pin-dot w-4 h-4 rounded-full border-2 border-slate-400"></div>
+      <div id="dot-1" class="pin-dot w-4 h-4 rounded-full border-2 border-slate-400"></div>
+      <div id="dot-2" class="pin-dot w-4 h-4 rounded-full border-2 border-slate-400"></div>
+      <div id="dot-3" class="pin-dot w-4 h-4 rounded-full border-2 border-slate-400"></div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-4 max-w-[260px] w-full">
+      <button onclick="pressPin('1')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">1</button>
+      <button onclick="pressPin('2')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">2</button>
+      <button onclick="pressPin('3')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">3</button>
+      <button onclick="pressPin('4')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">4</button>
+      <button onclick="pressPin('5')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">5</button>
+      <button onclick="pressPin('6')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">6</button>
+      <button onclick="pressPin('7')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">7</button>
+      <button onclick="pressPin('8')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">8</button>
+      <button onclick="pressPin('9')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">9</button>
+      <button onclick="clearPin()" class="h-16 rounded-2xl bg-transparent text-sm text-slate-300 hover:text-white active:scale-95">ล้าง</button>
+      <button onclick="pressPin('0')" class="h-16 rounded-2xl bg-white/10 hover:bg-white/20 text-2xl font-medium backdrop-blur active:scale-95 transition">0</button>
+      <button onclick="delPin()" class="h-16 rounded-2xl bg-transparent text-xl text-slate-300 hover:text-white active:scale-95"><i class="fa-solid fa-delete-left"></i></button>
+    </div>
+    <p class="text-xs text-slate-400 mt-8">รหัสเริ่มต้น: 1234</p>
+  </div>
+
+  <!-- ==================== แอปพลิเคชันหลัก ==================== -->
+  <div id="appShell" class="hidden max-w-md mx-auto min-h-screen bg-slate-50 shadow-2xl relative">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-brand-500 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-wallet"></i>
+        </div>
+        <div>
+          <h1 id="headerTitle" class="font-semibold text-slate-800 leading-tight">หน้าแรก</h1>
+          <p class="text-[11px] text-slate-400">PinkGray Expense Tracker</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="fetchData(true)" title="รีเฟรชข้อมูล" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex items-center justify-center transition">
+          <i id="refreshIcon" class="fa-solid fa-rotate"></i>
+        </button>
+        <button onclick="logout()" title="ออกจากระบบ" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center transition">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="p-4 safe-bottom">
+
+      <!-- TAB 1: หน้าแรก (Home) -->
+      <section id="tab-home" class="space-y-4">
+        <!-- Balance Card -->
+        <div class="bg-gradient-to-br from-slate-800 via-slate-700 to-brand-600 rounded-3xl p-5 text-white shadow-lg">
+          <p class="text-xs text-slate-300 font-light">ยอดเงินคงเหลือสุทธิ</p>
+          <h2 id="netBalance" class="text-3xl font-bold mt-1 tracking-tight">฿0.00</h2>
+          <div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/15">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-full bg-emerald-400/20 text-emerald-300 flex items-center justify-center">
+                <i class="fa-solid fa-arrow-down"></i>
+              </div>
+              <div>
+                <p class="text-[11px] text-slate-300">รายรับรวม</p>
+                <p id="totalIncome" class="font-semibold text-sm">฿0.00</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-full bg-pink-400/25 text-pink-200 flex items-center justify-center">
+                <i class="fa-solid fa-arrow-up"></i>
+              </div>
+              <div>
+                <p class="text-[11px] text-slate-300">รายจ่ายรวม</p>
+                <p id="totalExpense" class="font-semibold text-sm">฿0.00</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alerts Area -->
+        <div id="alertBox" class="hidden rounded-2xl p-3.5 text-sm flex items-start gap-3 border"></div>
+
+        <!-- Recent 5 Transactions -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="font-semibold text-slate-800 text-sm">รายการล่าสุด 5 ลำดับ</h3>
+            <button onclick="switchTab('history')" class="text-xs text-brand-600 font-medium hover:underline">ดูทั้งหมด</button>
+          </div>
+          <div id="recentList" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: หน้าสรุปข้อมูล (Summary) -->
+      <section id="tab-summary" class="hidden space-y-4">
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="font-semibold text-slate-800">กราฟสรุปภาพรวม</h3>
+              <p class="text-[11px] text-slate-400">กดที่แท่งกราฟเพื่อดูกราฟย่อยตามหมวดหมู่</p>
+            </div>
+          </div>
+          <div class="h-56 relative">
+            <canvas id="mainChart"></canvas>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-3">
+            <button onclick="renderSubChart('income')" class="py-2 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
+              <i class="fa-solid fa-chart-pie mr-1"></i> แยกหมวดรายรับ
+            </button>
+            <button onclick="renderSubChart('expense')" class="py-2 rounded-xl text-xs font-medium bg-brand-50 text-brand-600 hover:bg-brand-100 border border-brand-200 transition">
+              <i class="fa-solid fa-chart-pie mr-1"></i> แยกหมวดรายจ่าย
+            </button>
+          </div>
+        </div>
+
+        <!-- Sub Chart Card -->
+        <div id="subChartCard" class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80">
+          <h3 id="subChartTitle" class="font-semibold text-slate-800 mb-3 text-sm">กราฟย่อยแยกตามหมวดหมู่ (รายจ่าย)</h3>
+          <div class="h-60 relative">
+            <canvas id="subChart"></canvas>
+          </div>
+          <div id="subChartLegend" class="mt-3 space-y-1.5 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: หน้าประวัติ (History) -->
+      <section id="tab-history" class="hidden space-y-3">
+        <!-- Filter Box -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] text-slate-500">หมวดหมู่</label>
+              <select id="filterCat" onchange="renderHistory()" class="w-full mt-0.5 text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:border-brand-500">
+                <option value="all">ทั้งหมด</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-500">ประเภท</label>
+              <select id="filterType" onchange="renderHistory()" class="w-full mt-0.5 text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:border-brand-500">
+                <option value="all">ทั้งหมด</option>
+                <option value="income">รายรับ</option>
+                <option value="expense">รายจ่าย</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] text-slate-500">ตั้งแต่วันที่</label>
+              <input type="date" id="filterStart" onchange="renderHistory()" class="w-full mt-0.5 text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-brand-500">
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-500">ถึงวันที่</label>
+              <input type="date" id="filterEnd" onchange="renderHistory()" class="w-full mt-0.5 text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-brand-500">
+            </div>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button onclick="resetFilters()" class="flex-1 py-2 text-xs rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 font-medium">ล้างตัวกรอง</button>
+            <button onclick="exportCSV()" class="flex-1 py-2 text-xs rounded-xl bg-slate-800 text-white hover:bg-slate-700 font-medium">
+              <i class="fa-solid fa-file-csv mr-1"></i> ส่งออก CSV
+            </button>
+          </div>
+        </div>
+
+        <div id="historyList" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 4: หน้าตั้งค่า (Settings) -->
+      <section id="tab-settings" class="hidden space-y-4">
+        <!-- เพิ่มหมวดหมู่ -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h3 class="font-semibold text-slate-800 text-sm"><i class="fa-solid fa-tags text-brand-500 mr-1.5"></i>จัดการหมวดหมู่</h3>
+          <div class="flex gap-2">
+            <input type="text" id="newCatName" placeholder="ชื่อหมวดหมู่ใหม่..." class="flex-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-brand-500">
+            <select id="newCatType" class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 focus:outline-none focus:border-brand-500">
+              <option value="expense">รายจ่าย</option>
+              <option value="income">รายรับ</option>
+            </select>
+          </div>
+          <button onclick="addCategory()" class="w-full py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium transition">
+            <i class="fa-solid fa-plus mr-1"></i> เพิ่มหมวดหมู่
+          </button>
+          <div id="categoryList" class="divide-y divide-slate-100 max-h-60 overflow-y-auto pt-1"></div>
+        </div>
+
+        <!-- เปลี่ยนรหัส PIN -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h3 class="font-semibold text-slate-800 text-sm"><i class="fa-solid fa-lock text-brand-500 mr-1.5"></i>เปลี่ยนรหัส PIN เข้าแอป</h3>
+          <input type="password" id="newPinInput" maxlength="4" inputmode="numeric" placeholder="กรอกรหัส PIN ใหม่ 4 หลัก" class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-brand-500">
+          <button onclick="changePin()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium transition">บันทึกรหัส PIN ใหม่</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2 flex items-center justify-around z-30">
+      <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center gap-0.5 text-brand-600 w-14">
+        <i class="fa-solid fa-house text-lg"></i>
+        <span class="text-[10px] font-medium">หน้าแรก</span>
+      </button>
+      <button onclick="switchTab('summary')" id="nav-summary" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400 w-14">
+        <i class="fa-solid fa-chart-column text-lg"></i>
+        <span class="text-[10px] font-medium">สรุปผล</span>
+      </button>
+
+      <!-- Center Floating + Button -->
+      <button onclick="openTxModal()" class="nav-fab -mt-8 w-14 h-14 rounded-full bg-gradient-to-tr from-brand-600 to-brand-400 text-white flex items-center justify-center text-2xl border-4 border-slate-50 active:scale-95 transition">
+        <i class="fa-solid fa-plus"></i>
+      </button>
+
+      <button onclick="switchTab('history')" id="nav-history" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400 w-14">
+        <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+        <span class="text-[10px] font-medium">ประวัติ</span>
+      </button>
+      <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400 w-14">
+        <i class="fa-solid fa-gear text-lg"></i>
+        <span class="text-[10px] font-medium">ตั้งค่า</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL เพิ่ม/แก้ไข รายการ ==================== -->
+  <div id="txModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 animate-slide-up">
+      <div class="flex items-center justify-between">
+        <h3 id="modalTitle" class="font-semibold text-lg text-slate-800">เพิ่มรายการใหม่</h3>
+        <button onclick="closeTxModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <input type="hidden" id="txId">
+      <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+        <button type="button" id="btnTypeExpense" onclick="setTxType('expense')" class="py-2 rounded-lg text-sm font-medium bg-brand-500 text-white shadow-sm transition">รายจ่าย</button>
+        <button type="button" id="btnTypeIncome" onclick="setTxType('income')" class="py-2 rounded-lg text-sm font-medium text-slate-600 transition">รายรับ</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-slate-500">วันที่</label>
+          <input type="date" id="txDate" class="w-full mt-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-brand-500">
+        </div>
+        <div>
+          <label class="text-xs text-slate-500">จำนวนเงิน (บาท)</label>
+          <input type="number" step="0.01" id="txAmount" placeholder="0.00" class="w-full mt-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-brand-500">
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs text-slate-500">หมวดหมู่</label>
+        <select id="txCategory" class="w-full mt-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-brand-500"></select>
+      </div>
+
+      <div>
+        <label class="text-xs text-slate-500">หมายเหตุ (ไม่บังคับ)</label>
+        <input type="text" id="txNote" placeholder="เช่น กาแฟเย็น, ค่าน้ำมัน..." class="w-full mt-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-brand-500">
+      </div>
+
+      <button onclick="saveTx()" class="w-full py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium shadow-md shadow-brand-500/30 transition">
+        <i class="fa-solid fa-floppy-disk mr-1"></i> บันทึกข้อมูล
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading" class="hidden fixed inset-0 z-[60] bg-white/70 backdrop-blur-[2px] flex items-center justify-center">
+    <div class="w-10 h-10 border-4 border-brand-200 border-t-brand-500 rounded-full animate-spin"></div>
+  </div>
+
+<script>
+  // =========================================================================
+  // วาง URL ของ Google Apps Script Web App ที่นี่
+  // =========================================================================
+  const API_URL = 'YOUR_APPS_SCRIPT_URL_HERE';
+
+  let state = {
+    transactions: [],
+    categories: [],
+    pinEntered: '',
+    currentTxType: 'expense',
+    mainChart: null,
+    subChart: null
+  };
+
+  // --- Utilities ---
+  const fmt = n => '฿' + Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const showLoading = v => document.getElementById('loading').classList.toggle('hidden', !v);
+  const todayStr = () => new Date().toISOString().split('T')[0];
+
+  async function callAPI(payload) {
+    if (API_URL === 'https://script.google.com/macros/s/AKfycbxHrcmW9gqKol-yerHWmUGyqoFCMW4bOpsU-CqGO-Y8xEOFhvUDK2r6Va-7r-jpXXkfmg/exec') {
+      Swal.fire('ยังไม่ได้ตั้งค่า API', 'กรุณานำ URL จาก Google Apps Script มาใส่ในตัวแปร API_URL ก่อนครับ', 'warning');
+      return null;
+    }
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  }
+
+  // --- PIN Logic ---
+  function updatePinDots() {
+    for (let i = 0; i < 4; i++) {
+      document.getElementById(`dot-${i}`).classList.toggle('filled', i < state.pinEntered.length);
+    }
+  }
+  function pressPin(num) {
+    if (state.pinEntered.length >= 4) return;
+    state.pinEntered += num;
+    updatePinDots();
+    if (state.pinEntered.length === 4) verifyPin();
+  }
+  function delPin() { state.pinEntered = state.pinEntered.slice(0, -1); updatePinDots(); }
+  function clearPin() { state.pinEntered = ''; updatePinDots(); }
+
+  async function verifyPin() {
+    showLoading(true);
+    const res = await callAPI({ action: 'verifyPin', pin: state.pinEntered });
+    showLoading(false);
+    if (res && res.valid) {
+      sessionStorage.setItem('auth_pin_ok', '1');
+      document.getElementById('pinScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      fetchData(false);
+    } else {
+      state.pinEntered = '';
+      updatePinDots();
+      Swal.fire({ icon: 'error', title: 'รหัส PIN ไม่ถูกต้อง', timer: 1200, showConfirmButton: false });
+    }
+  }
+
+  function logout() {
+    sessionStorage.removeItem('auth_pin_ok');
+    state.pinEntered = '';
+    updatePinDots();
+    document.getElementById('appShell').classList.add('hidden');
+    document.getElementById('pinScreen').classList.remove('hidden');
+  }
+
+  // --- Fetch & Render All ---
+  async function fetchData(notify = false) {
+    const icon = document.getElementById('refreshIcon');
+    icon.classList.add('fa-spin');
+    showLoading(!notify);
+    const res = await callAPI({ action: 'getAll' });
+    showLoading(false);
+    icon.classList.remove('fa-spin');
+    if (!res || res.status !== 'success') return;
+
+    state.transactions = (res.transactions || []).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    state.categories = res.categories || [];
+    renderHome();
+    renderMainChart();
+    renderSubChart('expense');
+    populateFilterCategories();
+    renderHistory();
+    renderSettingsCategories();
+    if (notify) Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'อัปเดตข้อมูลล่าสุดแล้ว', timer: 1200, showConfirmButton: false });
+  }
+
+  // --- Tab Navigation ---
+  function switchTab(tab) {
+    ['home', 'summary', 'history', 'settings'].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      const btn = document.getElementById(`nav-${t}`);
+      btn.classList.toggle('text-brand-600', t === tab);
+      btn.classList.toggle('text-slate-400', t !== tab);
+    });
+    const titles = { home: 'หน้าแรก', summary: 'สรุปข้อมูล', history: 'ประวัติรายการ', settings: 'ตั้งค่า' };
+    document.getElementById('headerTitle').textContent = titles[tab];
+    if (tab === 'summary') { renderMainChart(); renderSubChart('expense'); }
+  }
+
+  // --- Tab 1: Home ---
+  function renderHome() {
+    let inc = 0, exp = 0;
+    state.transactions.forEach(t => {
+      if (t.type === 'income') inc += Number(t.amount);
+      else exp += Number(t.amount);
+    });
+    const net = inc - exp;
+    document.getElementById('netBalance').textContent = fmt(net);
+    document.getElementById('totalIncome').textContent = fmt(inc);
+    document.getElementById('totalExpense').textContent = fmt(exp);
+
+    // Alert System
+    const alertBox = document.getElementById('alertBox');
+    if (exp > inc && inc > 0) {
+      alertBox.className = 'rounded-2xl p-3.5 text-sm flex items-start gap-3 border bg-rose-50 border-rose-200 text-rose-700';
+      alertBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation mt-0.5"></i><div><b>แจ้งเตือนการใช้จ่าย:</b> รายจ่ายรวมสูงกว่ารายรับ ${fmt(exp - inc)} แล้วครับ</div>`;
+    } else if (state.transactions.length === 0) {
+      alertBox.className = 'rounded-2xl p-3.5 text-sm flex items-start gap-3 border bg-brand-50 border-brand-200 text-brand-700';
+      alertBox.innerHTML = `<i class="fa-solid fa-circle-info mt-0.5"></i><div>ยังไม่มีข้อมูล กดปุ่ม <b>+</b> ตรงกลางด้านล่างเพื่อเริ่มบันทึกได้เลยครับ</div>`;
+    } else {
+      alertBox.className = 'hidden';
+    }
+
+    const recent = state.transactions.slice(0, 5);
+    document.getElementById('recentList').innerHTML = recent.map(t => txCardHTML(t, false)).join('') ||
+      '<div class="text-center text-sm text-slate-400 py-8 bg-white rounded-2xl border border-dashed border-slate-200">ไม่มีรายการล่าสุด</div>';
+  }
+
+  function txCardHTML(t, showActions = true) {
+    const isInc = t.type === 'income';
+    return `
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/70 flex items-center justify-between">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl ${isInc ? 'bg-emerald-50 text-emerald-600' : 'bg-brand-50 text-brand-500'} flex items-center justify-center shrink-0">
+            <i class="fa-solid ${isInc ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'}"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="font-medium text-sm text-slate-800 truncate">${t.category}</p>
+            <p class="text-[11px] text-slate-400 truncate">${t.date}${t.note ? ' • ' + t.note : ''}</p>
+          </div>
+        </div>
+        <div class="text-right shrink-0 ml-2">
+          <p class="font-semibold text-sm ${isInc ? 'text-emerald-600' : 'text-brand-600'}">${isInc ? '+' : '-'}${Number(t.amount).toLocaleString('th-TH', { minimumFractionDigits: 2 })}</p>
+          ${showActions ? `
+            <div class="flex gap-2 justify-end mt-1">
+              <button onclick="openTxModal('${t.id}')" class="text-[11px] text-slate-400 hover:text-blue-600"><i class="fa-solid fa-pen"></i></button>
+              <button onclick="deleteTx('${t.id}')" class="text-[11px] text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
+            </div>` : ''}
+        </div>
+      </div>`;
+  }
+
+  // --- Tab 2: Summary Charts ---
+  function renderMainChart() {
+    let inc = 0, exp = 0;
+    state.transactions.forEach(t => t.type === 'income' ? inc += Number(t.amount) : exp += Number(t.amount));
+    const ctx = document.getElementById('mainChart').getContext('2d');
+    if (state.mainChart) state.mainChart.destroy();
+    state.mainChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['รายรับ', 'รายจ่าย'],
+        datasets: [{
+          data: [inc, exp],
+          backgroundColor: ['#10b981', '#ec4899'],
+          borderRadius: 12,
+          barThickness: 56
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        onClick: (e, elements) => {
+          if (elements.length > 0) {
+            renderSubChart(elements[0].index === 0 ? 'income' : 'expense');
+          }
+        },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  }
+
+  function renderSubChart(type) {
+    document.getElementById('subChartTitle').textContent = `กราฟย่อยแยกตามหมวดหมู่ (${type === 'income' ? 'รายรับ' : 'รายจ่าย'})`;
+    const map = {};
+    state.transactions.filter(t => t.type === type).forEach(t => {
+      map[t.category] = (map[t.category] || 0) + Number(t.amount);
+    });
+    const labels = Object.keys(map);
+    const values = Object.values(map);
+    const colors = ['#ec4899', '#64748b', '#f472b6', '#94a3b8', '#db2777', '#475569', '#fbcfe8', '#10b981', '#f59e0b'];
+
+    const ctx = document.getElementById('subChart').getContext('2d');
+    if (state.subChart) state.subChart.destroy();
+    state.subChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: { labels, datasets: [{ data: values, backgroundColor: colors.slice(0, labels.length), borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+
+    const total = values.reduce((a, b) => a + b, 0);
+    document.getElementById('subChartLegend').innerHTML = labels.map((l, i) => `
+      <div class="flex items-center justify-between py-1 border-b border-slate-100">
+        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full inline-block" style="background:${colors[i % colors.length]}"></span>${l}</span>
+        <span class="font-medium">${fmt(values[i])} (${total ? ((values[i] / total) * 100).toFixed(1) : 0}%)</span>
+      </div>`).join('') || '<p class="text-center text-slate-400">ไม่มีข้อมูลในประเภทนี้</p>';
+  }
+
+  // --- Tab 3: History & CSV ---
+  function populateFilterCategories() {
+    const sel = document.getElementById('filterCat');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="all">ทั้งหมด</option>' + state.categories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+    sel.value = cur || 'all';
+  }
+
+  function getFilteredTx() {
+    const cat = document.getElementById('filterCat').value;
+    const type = document.getElementById('filterType').value;
+    const start = document.getElementById('filterStart').value;
+    const end = document.getElementById('filterEnd').value;
+    return state.transactions.filter(t => {
+      if (cat !== 'all' && t.category !== cat) return false;
+      if (type !== 'all' && t.type !== type) return false;
+      if (start && t.date < start) return false;
+      if (end && t.date > end) return false;
+      return true;
+    });
+  }
+
+  function renderHistory() {
+    const list = getFilteredTx();
+    document.getElementById('historyList').innerHTML = list.map(t => txCardHTML(t, true)).join('') ||
+      '<div class="text-center text-sm text-slate-400 py-8 bg-white rounded-2xl border border-dashed border-slate-200">ไม่พบรายการที่ค้นหา</div>';
+  }
+
+  function resetFilters() {
+    document.getElementById('filterCat').value = 'all';
+    document.getElementById('filterType').value = 'all';
+    document.getElementById('filterStart').value = '';
+    document.getElementById('filterEnd').value = '';
+    renderHistory();
+  }
+
+  function exportCSV() {
+    const rows = getFilteredTx();
+    if (!rows.length) return Swal.fire('ไม่มีข้อมูล', 'ไม่มีรายการให้ส่งออกครับ', 'info');
+    let csv = '\uFEFFวันที่,ประเภท,หมวดหมู่,จำนวนเงิน,หมายเหตุ\n';
+    rows.forEach(r => {
+      csv += `${r.date},${r.type === 'income' ? 'รายรับ' : 'รายจ่าย'},"${r.category}",${r.amount},"${(r.note || '').replace(/"/g, '""')}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `expense_export_${todayStr()}.csv`;
+    a.click();
+  }
+
+  // --- Modal Add / Edit Tx ---
+  function setTxType(type) {
+    state.currentTxType = type;
+    const isExp = type === 'expense';
+    document.getElementById('btnTypeExpense').className = isExp ? 'py-2 rounded-lg text-sm font-medium bg-brand-500 text-white shadow-sm transition' : 'py-2 rounded-lg text-sm font-medium text-slate-600 transition';
+    document.getElementById('btnTypeIncome').className = !isExp ? 'py-2 rounded-lg text-sm font-medium bg-emerald-500 text-white shadow-sm transition' : 'py-2 rounded-lg text-sm font-medium text-slate-600 transition';
+    const sel = document.getElementById('txCategory');
+    const cats = state.categories.filter(c => c.type === type);
+    sel.innerHTML = cats.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+  }
+
+  function openTxModal(id = '') {
+    document.getElementById('txModal').classList.remove('hidden');
+    if (id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      document.getElementById('modalTitle').textContent = 'แก้ไขรายการ';
+      document.getElementById('txId').value = tx.id;
+      setTxType(tx.type);
+      document.getElementById('txDate').value = tx.date;
+      document.getElementById('txAmount').value = tx.amount;
+      document.getElementById('txCategory').value = tx.category;
+      document.getElementById('txNote').value = tx.note || '';
+    } else {
+      document.getElementById('modalTitle').textContent = 'เพิ่มรายการใหม่';
+      document.getElementById('txId').value = '';
+      setTxType('expense');
+      document.getElementById('txDate').value = todayStr();
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txNote').value = '';
+    }
+  }
+  function closeTxModal() { document.getElementById('txModal').classList.add('hidden'); }
+
+  async function saveTx() {
+    const id = document.getElementById('txId').value;
+    const payload = {
+      action: id ? 'updateTx' : 'addTx',
+      id,
+      type: state.currentTxType,
+      date: document.getElementById('txDate').value,
+      amount: document.getElementById('txAmount').value,
+      category: document.getElementById('txCategory').value,
+      note: document.getElementById('txNote').value
+    };
+    if (!payload.date || !payload.amount || Number(payload.amount) <= 0) {
+      return Swal.fire('ข้อมูลไม่ครบ', 'กรุณากรอกวันที่และจำนวนเงินให้ถูกต้อง', 'warning');
+    }
+    showLoading(true);
+    const res = await callAPI(payload);
+    showLoading(false);
+    if (res && res.status === 'success') {
+      closeTxModal();
+      Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'บันทึกสำเร็จ', timer: 1200, showConfirmButton: false });
+      fetchData(false);
+    }
+  }
+
+  async function deleteTx(id) {
+    const c = await Swal.fire({ title: 'ยืนยันการลบ?', text: 'รายการนี้จะถูกลบออกจาก Google Sheet', icon: 'warning', showCancelButton: true, confirmButtonColor: '#ec4899', confirmButtonText: 'ลบ', cancelButtonText: 'ยกเลิก' });
+    if (!c.isConfirmed) return;
+    showLoading(true);
+    const res = await callAPI({ action: 'deleteTx', id });
+    showLoading(false);
+    if (res && res.status === 'success') fetchData(false);
+  }
+
+  // --- Tab 4: Settings ---
+  function renderSettingsCategories() {
+    document.getElementById('categoryList').innerHTML = state.categories.map(c => `
+      <div class="flex items-center justify-between py-2.5 text-sm">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-medium ${c.type === 'income' ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-brand-600'}">${c.type === 'income' ? 'รายรับ' : 'รายจ่าย'}</span>
+          <span>${c.name}</span>
+        </div>
+        <button onclick="deleteCategory('${c.id}')" class="text-slate-400 hover:text-rose-500 px-2"><i class="fa-solid fa-trash"></i></button>
+      </div>`).join('');
+  }
+
+  async function addCategory() {
+    const name = document.getElementById('newCatName').value.trim();
+    const type = document.getElementById('newCatType').value;
+    if (!name) return;
+    showLoading(true);
+    const res = await callAPI({ action: 'addCategory', name, type });
+    showLoading(false);
+    if (res && res.status === 'success') {
+      document.getElementById('newCatName').value = '';
+      fetchData(false);
+    }
+  }
+
+  async function deleteCategory(id) {
+    showLoading(true);
+    await callAPI({ action: 'deleteCategory', id });
+    showLoading(false);
+    fetchData(false);
+  }
+
+  async function changePin() {
+    const newPin = document.getElementById('newPinInput').value.trim();
+    if (!/^\d{4}$/.test(newPin)) return Swal.fire('รูปแบบไม่ถูกต้อง', 'กรุณากรอกตัวเลข 4 หลักเท่านั้น', 'warning');
+    showLoading(true);
+    const res = await callAPI({ action: 'updatePin', newPin });
+    showLoading(false);
+    if (res && res.status === 'success') {
+      document.getElementById('newPinInput').value = '';
+      Swal.fire('สำเร็จ', 'เปลี่ยนรหัส PIN เรียบร้อยแล้ว', 'success');
+    }
+  }
+
+  // --- Auto Login Check ---
+  if (sessionStorage.getItem('auth_pin_ok') === '1') {
+    document.getElementById('pinScreen').classList.add('hidden');
+    document.getElementById('appShell').classList.remove('hidden');
+    fetchData(false);
+  }
+</script>
+</body>
+</html>
