@@ -312,7 +312,7 @@
   // =========================================================================
   // วาง URL ของ Google Apps Script Web App ที่นี่
   // =========================================================================
-  const API_URL = 'YOUR_APPS_SCRIPT_URL_HERE';
+  const API_URL = 'https://script.google.com/macros/s/AKfycbxHrcmW9gqKol-yerHWmUGyqoFCMW4bOpsU-CqGO-Y8xEOFhvUDK2r6Va-7r-jpXXkfmg/exec';
 
   let state = {
     transactions: [],
@@ -329,7 +329,7 @@
   const todayStr = () => new Date().toISOString().split('T')[0];
 
   async function callAPI(payload) {
-    if (API_URL === 'https://script.google.com/macros/s/AKfycbxHrcmW9gqKol-yerHWmUGyqoFCMW4bOpsU-CqGO-Y8xEOFhvUDK2r6Va-7r-jpXXkfmg/exec') {
+    if (API_URL === 'YOUR_APPS_SCRIPT_URL_HERE') {
       Swal.fire('ยังไม่ได้ตั้งค่า API', 'กรุณานำ URL จาก Google Apps Script มาใส่ในตัวแปร API_URL ก่อนครับ', 'warning');
       return null;
     }
